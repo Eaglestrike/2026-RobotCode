@@ -45,16 +45,7 @@ public class ShooterTurret extends SubsystemBase {
     private CANcoderConfiguration encoderCfg = new CANcoderConfiguration();
 
     private boolean isRecentering = false;
-
-    private enum TurretState {
-        IDLE,
-        AIMING,
-        SHOOTING,
-        DUCKING,
-        MANUAL,
-    }
-
-    private TurretState currentState = TurretState.AIMING;
+    private boolean isManual = false;
 
     public ShooterTurret(EagleSwerveDrivetrain drive) {
         this.drive = drive;
@@ -149,7 +140,7 @@ public class ShooterTurret extends SubsystemBase {
     }
 
     public void setAngle(Angle pos) {
-        if (currentState == TurretState.MANUAL) {
+        if (isManual) {
             return;
         }
         pos = pos.plus(TurretConstants.ENCODER_OFFSET);
@@ -180,7 +171,7 @@ public class ShooterTurret extends SubsystemBase {
 
     public void setManualInput(double joystickPosition) {
         joystickPosition = MathUtil.clamp(joystickPosition, -1.0, 1.0);
-        currentState = TurretState.MANUAL;
+        isManual = true;
 
         cfg.SoftwareLimitSwitch.ForwardSoftLimitEnable = false;
         cfg.SoftwareLimitSwitch.ReverseSoftLimitEnable = false;

@@ -28,16 +28,7 @@ public class ShooterFlywheels extends SubsystemBase {
     private TalonFXConfiguration config = new TalonFXConfiguration();
     private Slot0Configs slot0Configs = config.Slot0;
     private AngularVelocity targetVel = RotationsPerSecond.of(0);
-
-    private enum FlywheelsState {
-        IDLE,
-        AIMING,
-        SHOOTING,
-        DUCKING,
-        MANUAL,
-    }
-
-    private FlywheelsState currentState = FlywheelsState.AIMING;
+    private boolean isManual = false;
 
     {
         if (ENABLE_TUNING) {
@@ -109,7 +100,7 @@ public class ShooterFlywheels extends SubsystemBase {
      * @param vel Target velocity in rotations per minute
      */
     public void requestVelocity(double vel) {
-        if (currentState == FlywheelsState.MANUAL) {
+        if (isManual) {
             return;
         }
         vel /= 60;
@@ -131,7 +122,7 @@ public class ShooterFlywheels extends SubsystemBase {
 
     public void setManualInput(double joystickPosition) {
         joystickPosition = MathUtil.clamp(joystickPosition, -1.0, 1.0);
-        currentState = FlywheelsState.MANUAL;
+        isManual = true;
         motor.setVoltage(joystickPosition * FlywheelConstants.MAX_VOLTS);
     }
 

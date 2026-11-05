@@ -244,6 +244,7 @@ public class RobotContainer {
                 }))
                 .onFalse(Commands.run(() -> {
                     shooter.getFlywheels().setManualInput(0);
+                    // Disable the manual
                 }));
         operatorController.button(HOOD_BUTTON)
                 .whileTrue(Commands.run(() -> {

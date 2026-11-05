@@ -42,15 +42,7 @@ public class ShooterHood extends SubsystemBase {
     private boolean zeroed = false;
     private ArrayList<TestFault> faults = new ArrayList<TestFault>();
 
-    private enum HoodState {
-        IDLE,
-        AIMING,
-        SHOOTING,
-        DUCKING,
-        MANUAL,
-    }
-
-    private HoodState currentState = HoodState.AIMING;
+    private boolean isManual = false;
 
     public ShooterHood() {
         this.motor = new TalonFX(HoodConstants.MOTOR_ID, RobotContainer.MECHANISM_CANBUS);
@@ -111,7 +103,7 @@ public class ShooterHood extends SubsystemBase {
      * 75.11° = most horizontal (hard stop), 26° = most tilted
      */
     public void setGoal(Angle shootingAngle) {
-        if (!zeroed || currentState == HoodState.MANUAL)
+        if (!zeroed || isManual)
             return;
         targetAngle = Rotations
                 .of(MathUtil.clamp(shootingAngle.in(Rotations), HoodConstants.MIN_ROT, HoodConstants.MAX_ANGLE));
@@ -120,7 +112,7 @@ public class ShooterHood extends SubsystemBase {
 
     public void setManualInput(double joystickPosition) {
         joystickPosition = MathUtil.clamp(joystickPosition, -1.0, 1.0);
-        currentState = HoodState.MANUAL;
+        isManual = true;
         cfg.SoftwareLimitSwitch.ForwardSoftLimitEnable = false;
         cfg.SoftwareLimitSwitch.ReverseSoftLimitEnable = false;
         motor.getConfigurator().apply(cfg);
