@@ -6,6 +6,7 @@ import static edu.wpi.first.units.Units.Rotations;
 import static edu.wpi.first.units.Units.Volts;
 
 import java.util.ArrayList;
+import java.util.concurrent.TimeUnit;
 
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +24,8 @@ import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
@@ -41,6 +44,7 @@ public class ShooterHood extends SubsystemBase {
     private Angle targetAngle = Degrees.of(HoodConstants.DEFAULT_GOAL);
     private boolean zeroed = false;
     private ArrayList<TestFault> faults = new ArrayList<TestFault>();
+    private ArrayList<Alert> currAlerts = new ArrayList<Alert>();
 
     private boolean isManual = false;
 
@@ -84,7 +88,12 @@ public class ShooterHood extends SubsystemBase {
         }
         DogLog.forceNt.log("ShooterHood/isZeroed", zeroed);
 
+        SmartDashboard.putStringArray("ShooterHood/Faults", new String[] {});
+        // SmartDashboard.putBooleanArray("ShooterHood/TestInfo", new Boolean[] { true,
+        // false, true });
         SmartDashboard.putData("ShooterHood/Test", this.test());
+        SmartDashboard.putData("ShooterHood/Zero", this.zero());
+
     }
 
     /**
@@ -168,8 +177,9 @@ public class ShooterHood extends SubsystemBase {
 
         talonFXSim.setRawRotorPosition(sim.getAngularPosition().times(gearRatio).plus(SIM_OFFSET));
         talonFXSim.setRotorVelocity(sim.getAngularVelocity().times(gearRatio));
-        // DogLog.log("ShooterHood/SimPosition",
-        // sim.getAngularPosition().times(gearRatio).in(Degrees), "Degrees");
+        DogLog.log("ShooterHood/SimPosition",
+                sim.getAngularPosition().times(gearRatio).in(Degrees), "Degrees");
+
     }
 
     public Pose3d getComponentPose3d(Pose3d turretPose) {
@@ -201,27 +211,69 @@ public class ShooterHood extends SubsystemBase {
         return null;
     }
 
+    // private @Nullable String[] getFaultsAsStringArray() {
+    // if (faults.size() > 0) {
+    // String[] out = new String[faults.size()];
+    // for (int i = 0; i < faults.size(); i++) {
+    // out[i] = ((TestFault) faults.get(i)).getMessage();
+    // }
+    // return out;
+    // }
+    // return null;
+    // }
+
+    private void closeAllAlerts() {
+        for (Alert currAlert : currAlerts) {
+            currAlert.close();
+        }
+        currAlerts = new ArrayList<Alert>();
+    }
+
+    private void triggerAlertsFromFaultList() {
+        for (TestFault testFault : faults) {
+            Alert newAlert = new Alert("ShooterHood/Current Faults", testFault.getMessage(), AlertType.kError);
+            newAlert.set(true);
+            currAlerts.add(newAlert);
+        }
+        if (faults.size() == 0) {
+            Alert newAlert = new Alert("ShooterHood/Current Faults", "No faults 🤩🤩🤩", AlertType.kInfo);
+            newAlert.set(true);
+            currAlerts.add(newAlert);
+        }
+    }
+
     /**
      * Run testing commands.
      */
     public Command test() {
         return Commands.sequence(
-                Commands.run(() -> {
+                Commands.runOnce(() -> {
+                    closeAllAlerts();
+                    System.out.println("Testing\n\n\n");
                     faults = new ArrayList<TestFault>();
 
-                    zero();
-                    if (!zeroed) {
+                    // zero();
+                    System.out.println(zeroed);
 
+                    if (!motor.getPosition().isNear(Degrees.of(HoodConstants.OFFSET), Degrees.of(5))) {
+                        zeroed = false;
+                        System.out.println("   " + motor.getPosition().getValueAsDouble());
+                        System.out.println("   " + HoodConstants.OFFSET / 360);
+                        faults.add(new TestFault(
+                                "Motor not zeroed (You need to deal with this before seeing other faults)"));
                     }
-                    if (!motor.getPosition().isNear(Degrees.of(0), Degrees.of(1))) {
-                        faults.add(new TestFault("Motor not zeroed correctly"));
+                }), Commands.runOnce(() -> {
+                    if (zeroed) {
+                        setGoal(Degrees.of(100));
                     }
-                }), Commands.run(() -> {
-                    setGoal(Degrees.of(100));
-                }), Commands.run(() -> {
-                    if (!atTarget()) {
-                        faults.add(new TestFault("Motor not at target"));
+                }), Commands.runOnce(() -> {
+                    if (zeroed) {
+                        if (!atTarget()) {
+                            faults.add(new TestFault("Motor not at target"));
+                        }
                     }
+                    triggerAlertsFromFaultList();
+
                 }));
     }
 
